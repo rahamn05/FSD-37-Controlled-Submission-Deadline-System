@@ -1,4 +1,5 @@
 import React from "react";
+import Login from "./Login";
 import {
   useNavigate,
   useLocation
@@ -98,6 +99,13 @@ function EmptyRow({ colSpan, children = "No records found." }) {
     </tr>
   );
 }
+function createAssignmentSlug(title) {
+  return String(title || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
 function toDateTimeInput(value) {
   if (!value) return "";
 
@@ -121,9 +129,10 @@ const location = useLocation();
     Boolean(localStorage.getItem(TOKEN_KEY))
   );
 
-  const pagePaths = {
+ const pagePaths = {
   dashboard: "/dashboard",
   students: "/students",
+  createAssignment: "/create-assignment",
   assignments: "/assignments",
   submissions: "/submissions"
 };
@@ -132,6 +141,7 @@ const pathPages = {
   "/": "dashboard",
   "/dashboard": "dashboard",
   "/students": "students",
+  "/create-assignment": "createAssignment",
   "/assignments": "assignments",
   "/submissions": "submissions"
 };
@@ -157,11 +167,17 @@ useEffect(() => {
   // Navigate between sections using browser history
 const navigatePage = (nextPage) => {
   if (!pagePaths[nextPage]) return;
-  if (nextPage === "students" && !isAdmin) return;
+
+  if (
+    ["students", "createAssignment"].includes(nextPage) &&
+    !isAdmin
+  ) {
+    return;
+  }
+
   if (nextPage === page) return;
 
   setMenuOpen(false);
-
   navigate(pagePaths[nextPage]);
 
   window.scrollTo({
@@ -208,8 +224,8 @@ const [deadlineValue, setDeadlineValue] = useState("");
     assignmentId: "",
     file: null
   });
-  const assignmentDetailMatch =
-  location.pathname.match(/^\/assignments\/([^/]+)$/);
+const assignmentDetailMatch =
+  location.pathname.match(/^\/assignments\/(?:.*-)?([a-f\d]{24})$/i);
 
 const selectedAssignmentId = assignmentDetailMatch
   ? assignmentDetailMatch[1]
@@ -392,11 +408,7 @@ const selectedAssignmentSubmissions = submissions.filter(
 
       setToken(receivedToken);
       setUser(receivedUser);
-window.history.replaceState(
-  { submitflow: true, page: "dashboard" },
-  "",
-  window.location.pathname + window.location.search + window.location.hash
-);
+      navigate("/dashboard", { replace: true });
 
 setPage("dashboard");
 
@@ -423,13 +435,7 @@ setPage("dashboard");
     setAssignments([]);
     setSubmissions([]);
 
- window.history.replaceState(
-  null,
-  "",
-  window.location.pathname + window.location.search + window.location.hash
-);
-
-setPage("dashboard");
+navigate("/dashboard", { replace: true });
   };
 
   const createStudent = async (event) => {
@@ -733,89 +739,17 @@ const updateAssignmentDeadline = async (event) => {
     );
   }
 
-  if (!user) {
-    return (
-      <div className="login-page">
-        <div className="login-decoration">
-          <div className="login-decoration-circle circle-one" />
-          <div className="login-decoration-circle circle-two" />
-
-          <div className="login-decoration-content">
-            <div className="brand-mark large">
-              <ShieldCheck size={28} />
-            </div>
-
-            <h1>SubmitFlow</h1>
-
-            <p>
-              One place for assignments, submissions and academic progress.
-            </p>
-          </div>
-        </div>
-
-        <div className="login-side">
-          <form className="login-card" onSubmit={handleLogin}>
-            <span className="eyebrow">WELCOME BACK</span>
-
-            <h2>Sign in to your account</h2>
-
-            <p className="muted">
-              Enter your credentials to continue.
-            </p>
-
-            {error && (
-              <div className="alert error">
-                <AlertCircle size={17} />
-                {error}
-              </div>
-            )}
-
-            <label className="form-field">
-              <span>Email address</span>
-
-              <input
-                type="email"
-                required
-                value={loginData.email}
-                onChange={(e) =>
-                  setLoginData({
-                    ...loginData,
-                    email: e.target.value
-                  })
-                }
-                placeholder="you@example.com"
-              />
-            </label>
-
-            <label className="form-field">
-              <span>Password</span>
-
-              <input
-                type="password"
-                required
-                value={loginData.password}
-                onChange={(e) =>
-                  setLoginData({
-                    ...loginData,
-                    password: e.target.value
-                  })
-                }
-                placeholder="Enter your password"
-              />
-            </label>
-
-            <button className="primary-button full-button" disabled={loading}>
-              {loading ? "Signing in…" : "Sign in"}
-            </button>
-
-            <div className="login-footer">
-              Secure academic submission portal
-            </div>
-          </form>
-        </div>
-      </div>
-    );
-  }
+ if (!user) {
+  return (
+    <Login
+      loginData={loginData}
+      setLoginData={setLoginData}
+      handleLogin={handleLogin}
+      loading={loading}
+      error={error}
+    />
+  );
+}
   // Separate profile page
   if (location.pathname === "/profile") {
     const goBack = () => {
@@ -965,32 +899,52 @@ const updateAssignmentDeadline = async (event) => {
     );
   }
 
-  const navItems = [
-    {
-      id: "dashboard",
-      label: "Dashboard",
-      icon: LayoutDashboard
-    },
-    ...(isAdmin
-      ? [{ id: "students", label: "Students", icon: Users }]
-      : []),
-    {
-      id: "assignments",
-      label: "Assignments",
-      icon: BookOpen
-    },
-    {
-      id: "submissions",
-      label: "Submissions",
-      icon: FileText
-    }
-  ];
+const navItems = [
+  {
+    id: "dashboard",
+    label: "Dashboard",
+    icon: LayoutDashboard
+  },
+  ...(isAdmin
+    ? [
+        {
+          id: "students",
+          label: "Students",
+          icon: Users
+        },
+        {
+          id: "createAssignment",
+          label: "Create Assignment",
+          icon: Plus
+        }
+      ]
+    : []),
+  {
+    id: "assignments",
+    label: "Assignments",
+    icon: BookOpen
+  },
+  {
+    id: "submissions",
+    label: "Submissions",
+    icon: FileText
+  }
+];
   const availablePages = isAdmin
-  ? ["dashboard", "students", "assignments", "submissions"]
-  : ["dashboard", "assignments", "submissions"];
+  ? [
+      "dashboard",
+      "students",
+      "createAssignment",
+      "assignments",
+      "submissions"
+    ]
+  : [
+      "dashboard",
+      "assignments",
+      "submissions"
+    ];
 
 const currentIndex = availablePages.indexOf(page);
-
   return (
     <div className="app-layout">
       {graduateTarget && (
@@ -1289,7 +1243,7 @@ const currentIndex = availablePages.indexOf(page);
                 {isAdmin && (
                   <button
                     className="quick-action"
-                    onClick={() => setPage("students")}
+                    onClick={() => navigatePage("students")}
                   >
                     <span className="quick-icon">
                       <Users size={18} />
@@ -1544,7 +1498,84 @@ const currentIndex = availablePages.indexOf(page);
             </section>
           </section>
         )}
+{page === "createAssignment" && isAdmin && (
+  <section>
+    <div className="page-heading">
+      <div>
+        <span className="eyebrow">ACADEMIC WORK</span>
+        <h1>Create Assignment</h1>
+        <p>Publish a new task for students.</p>
+      </div>
+    </div>
 
+    <section className="panel form-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Create assignment</h2>
+          <p>Publish a task for students.</p>
+        </div>
+      </div>
+
+      <form
+        className="form-grid single-column"
+        onSubmit={createAssignment}
+      >
+        <label className="form-field">
+          <span>Assignment title</span>
+          <input
+            required
+            value={assignmentData.title}
+            onChange={(e) =>
+              setAssignmentData({
+                ...assignmentData,
+                title: e.target.value
+              })
+            }
+            placeholder="Enter assignment title"
+          />
+        </label>
+
+        <label className="form-field">
+          <span>Description</span>
+          <textarea
+            rows="3"
+            value={assignmentData.description}
+            onChange={(e) =>
+              setAssignmentData({
+                ...assignmentData,
+                description: e.target.value
+              })
+            }
+            placeholder="Describe the task..."
+          />
+        </label>
+
+        <label className="form-field">
+          <span>Deadline</span>
+          <input
+            type="datetime-local"
+            min={getLocalDateTime()}
+            required
+            value={assignmentData.deadline}
+            onChange={(e) =>
+              setAssignmentData({
+                ...assignmentData,
+                deadline: e.target.value
+              })
+            }
+          />
+        </label>
+
+        <div className="form-actions">
+          <button className="primary-button" type="submit">
+            <Plus size={17} />
+            Publish assignment
+          </button>
+        </div>
+      </form>
+    </section>
+  </section>
+)}
        {page === "assignments" && (
   <section>
     {selectedAssignment ? (
@@ -1664,75 +1695,6 @@ const currentIndex = availablePages.indexOf(page);
           </div>
         </div>
 
-        {isAdmin && (
-          <section className="panel form-panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Create assignment</h2>
-                <p>Publish a task for students.</p>
-              </div>
-            </div>
-
-            <form
-              className="form-grid single-column"
-              onSubmit={createAssignment}
-            >
-              <label className="form-field">
-                <span>Assignment title</span>
-                <input
-                  required
-                  value={assignmentData.title}
-                  onChange={(e) =>
-                    setAssignmentData({
-                      ...assignmentData,
-                      title: e.target.value
-                    })
-                  }
-                  placeholder="Enter assignment title"
-                />
-              </label>
-
-              <label className="form-field">
-                <span>Description</span>
-                <textarea
-                  rows="3"
-                  value={assignmentData.description}
-                  onChange={(e) =>
-                    setAssignmentData({
-                      ...assignmentData,
-                      description: e.target.value
-                    })
-                  }
-                  placeholder="Describe the task…"
-                />
-              </label>
-
-              <label className="form-field">
-                <span>Deadline</span>
-                <input
-                  type="datetime-local"
-                  min={getLocalDateTime()}
-                  required
-                  value={assignmentData.deadline}
-                  onChange={(e) =>
-                    setAssignmentData({
-                      ...assignmentData,
-                      deadline: e.target.value
-                    })
-                  }
-                />
-              </label>
-
-              <div className="form-actions">
-                <button className="primary-button">
-                  <Plus size={17} />
-                  Publish assignment
-                </button>
-              </div>
-            </form>
-          </section>
-        )}
-
         <div className="assignment-grid">
           {assignments.length ? (
             assignments.map((assignment) => (
@@ -1740,13 +1702,13 @@ const currentIndex = availablePages.indexOf(page);
                 className="assignment-card"
                 key={assignment._id}
                 onClick={() =>
-                  navigate(`/assignments/${assignment._id}`)
+                  navigate(`/assignments/${createAssignmentSlug(assignment.title)}-${assignment._id}`)
                 }
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
-                    navigate(`/assignments/${assignment._id}`);
+                    navigate(`/assignments/${createAssignmentSlug(assignment.title)}-${assignment._id}`)
                   }
                 }}
               >
@@ -1766,12 +1728,21 @@ const currentIndex = availablePages.indexOf(page);
                   <CalendarDays size={15} />
                   Deadline: {formatDate(assignment.deadline)}
                 </div>
-
-                <div className="form-actions">
-                  <span className="text-button">
-                    View assignment →
-                  </span>
-                </div>
+<div className="form-actions">
+  <button
+    type="button"
+    className="text-button"
+    onClick={() => {
+      navigate(`/assignments/${createAssignmentSlug(assignment.title)}-${assignment._id}`);
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+      });
+    }}
+  >
+    View assignment →
+  </button>
+</div>
               </article>
             ))
           ) : (
