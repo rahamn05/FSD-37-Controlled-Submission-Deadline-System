@@ -27,7 +27,7 @@ const submissionSchema = new mongoose.Schema(
     mimeType: String,
     status: {
       type: String,
-      enum: ["Submitted", "Reviewed", "Rejected"],
+      enum: ["pending", "Submitted", "Reviewed", "Approved", "Rejected"],
       default: "Submitted"
     }
   },

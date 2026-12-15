@@ -258,9 +258,12 @@ router.get("/:id/download", async (req, res) => {
 // Admin updates submission status
 router.patch("/:id/status", adminOnly, async (req, res) => {
   try {
-    const allowed = ["Submitted", "Reviewed", "Rejected"];
+    const allowed = ["pending", "Submitted", "Reviewed", "Approved", "Rejected"];
+    const rawStatus = String(req.body.status || "").trim();
+    const formattedStatus =
+      rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase();
 
-    if (!allowed.includes(req.body.status)) {
+    if (!allowed.includes(formattedStatus)) {
       return res.status(400).json({
         message: "Invalid status"
       });
@@ -268,7 +271,7 @@ router.patch("/:id/status", adminOnly, async (req, res) => {
 
     const submission = await Submission.findByIdAndUpdate(
       req.params.id,
-      { status: req.body.status },
+      { status: formattedStatus },
       { new: true, runValidators: true }
     );
 

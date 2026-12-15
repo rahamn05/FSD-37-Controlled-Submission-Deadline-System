@@ -149,7 +149,13 @@ const pathPages = {
 const [page, setPage] = useState(
   pathPages[location.pathname] || "dashboard"
 );
+const [toast, setToast] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("all");
 
+  const showToast = (message, type = "success") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
 useEffect(() => {
   const nextPage = pathPages[location.pathname];
 
@@ -619,8 +625,10 @@ const updateAssignmentDeadline = async (event) => {
       await loadData();
 
       showMessage("Submission status updated.");
+      showToast(`Status updated to ${status.charAt(0).toUpperCase() + status.slice(1)}`);
     } catch (err) {
       showMessage(err.message, "error");
+      showToast(err.message, "error");
     }
   };
 
@@ -1145,35 +1153,123 @@ const currentIndex = availablePages.indexOf(page);
 <div key={page} className="page-transition">
         {page === "dashboard" && (
           <section>
-            <div className="welcome-panel">
-              <div>
-                <span className="light-eyebrow">YOUR WORKSPACE</span>
+            {(() => {
+              const reviewedCount = submissions.filter((s) =>
+                ["reviewed", "approved"].includes(
+                  String(s.status || "").toLowerCase()
+                )
+              ).length;
+              const completionRate = submissions.length
+                ? Math.round((reviewedCount / submissions.length) * 100)
+                : 0;
 
-                <h1>
-                  Good day, {getUserName(user).split(" ")[0]}.
-                </h1>
+              return (
+                <div className="welcome-panel enhanced">
+                  <div className="welcome-copy">
+                    <span className="light-eyebrow">YOUR WORKSPACE</span>
 
-                <p>
-                  Here's an overview of your academic submission activity.
-                </p>
-              </div>
+                    <h1>
+                      Good day, {getUserName(user).split(" ")[0]}.
+                    </h1>
 
-              <div className="welcome-icon">
-                <FileCheck2 size={38} />
-              </div>
-            </div>
+                    <p>
+                      {isAdmin
+                        ? `You have ${
+                            submissions.filter(
+                              (s) =>
+                                String(s.status || "pending").toLowerCase() ===
+                                "pending"
+                            ).length
+                          } submissions waiting for review.`
+                        : `You have submitted ${submissions.length} of ${assignments.length} assignments.`}
+                    </p>
 
-            <div className="stats-grid">
-              {stats.map(({ label, value, icon: Icon, tone }) => (
-                <div className="stat-card" key={label}>
-                  <div className={`stat-icon ${tone}`}>
-                    <Icon size={20} />
+                    <div className="welcome-progress">
+                      <div className="progress-meta">
+                        <span>
+                          {isAdmin ? "Review completion" : "Approval progress"}
+                        </span>
+                        <strong>{completionRate}%</strong>
+                      </div>
+                      <div className="progress-track">
+                        <div
+                          className="progress-fill"
+                          style={{ width: `${completionRate}%` }}
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="stat-label">{label}</div>
-                  <div className="stat-value">{value}</div>
+                  <div className="welcome-actions">
+                    <button
+                      type="button"
+                      className="welcome-cta"
+                      onClick={() =>
+                        navigatePage(
+                          isAdmin ? "createAssignment" : "submissions"
+                        )
+                      }
+                    >
+                      {isAdmin ? (
+                        <>
+                          <Plus size={16} />
+                          New Assignment
+                        </>
+                      ) : (
+                        <>
+                          <Upload size={16} />
+                          Submit PDF
+                        </>
+                      )}
+                    </button>
+
+                    <div className="welcome-icon">
+                      <FileCheck2 size={36} />
+                    </div>
+                  </div>
                 </div>
-              ))}
+              );
+            })()}
+
+            <div className="stats-grid">
+              {stats.map(({ label, value, icon: Icon, tone }) => {
+                const handleStatClick = () => {
+                  if (label === "Total students" && isAdmin) {
+                    navigatePage("students");
+                  } else if (label === "Assignments") {
+                    navigatePage("assignments");
+                  } else if (label === "Submissions") {
+                    setStatusFilter("all");
+                    navigatePage("submissions");
+                  } else if (label === "Pending review") {
+                    setStatusFilter("pending");
+                    navigatePage("submissions");
+                  }
+                };
+
+                return (
+                  <div
+                    className={`stat-card clickable tone-${tone}`}
+                    key={label}
+                    onClick={handleStatClick}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleStatClick();
+                    }}
+                  >
+                    <div className="stat-card-top">
+                      <div className={`stat-icon ${tone}`}>
+                        <Icon size={20} />
+                      </div>
+                      <span className="stat-link">Open →</span>
+                    </div>
+
+                    <div className="stat-label">{label}</div>
+                    <div className="stat-value">{value}</div>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="content-grid">
@@ -1186,9 +1282,12 @@ const currentIndex = availablePages.indexOf(page);
 
                   <button
                     className="text-button"
-                    onClick={() => navigatePage("submissions")}
+                    onClick={() => {
+                      setStatusFilter("all");
+                      navigatePage("submissions");
+                    }}
                   >
-                    View all
+                    View all →
                   </button>
                 </div>
 
@@ -1207,6 +1306,24 @@ const currentIndex = availablePages.indexOf(page);
                     <p>Jump to a workspace section</p>
                   </div>
                 </div>
+
+                {isAdmin && (
+                  <button
+                    className="quick-action"
+                    onClick={() => navigatePage("createAssignment")}
+                  >
+                    <span className="quick-icon">
+                      <Plus size={18} />
+                    </span>
+
+                    <span>
+                      <strong>Create Assignment</strong>
+                      <small>Publish a new task with deadline</small>
+                    </span>
+
+                    <span className="quick-arrow">↗</span>
+                  </button>
+                )}
 
                 <button
                   className="quick-action"
@@ -1864,9 +1981,24 @@ const currentIndex = availablePages.indexOf(page);
                   placeholder="Search submissions…"
                 />
               </div>
-
+<div className="filter-pills">
+  {["all", "pending", "submitted", "reviewed", "approved", "rejected"].map((status) => (
+    <button
+      key={status}
+      type="button"
+      className={`filter-pill ${statusFilter === status ? "active" : ""}`}
+      onClick={() => setStatusFilter(status)}
+    >
+      {status.charAt(0).toUpperCase() + status.slice(1)}
+    </button>
+  ))}
+</div>
               <SubmissionTable
-                submissions={filteredSubmissions}
+               submissions={filteredSubmissions.filter((sub) =>
+  statusFilter === "all"
+    ? true
+    : (sub.status || "pending").toLowerCase() === statusFilter
+)}
                 isAdmin={isAdmin}
                 onDownload={downloadSubmission}
                 onStatusChange={updateSubmissionStatus}
@@ -1881,7 +2013,7 @@ const currentIndex = availablePages.indexOf(page);
   disabled={page === "dashboard"}
   onClick={() => navigatePage("dashboard")}
 >
-  ← Previous
+  ← Go to dashboard
 </button>
 
   <span>
@@ -1904,7 +2036,11 @@ const currentIndex = availablePages.indexOf(page);
             Updating data…
           </div>
         )}
-
+{toast && (
+          <div className={`toast-popup ${toast.type}`}>
+            {toast.message}
+          </div>
+        )}
         <footer className="app-footer">
           © {new Date().getFullYear()} SubmitFlow · Academic submission management
         </footer>
@@ -2000,7 +2136,7 @@ function SubmissionTable({
                   {isAdmin ? (
                     <select
                       className="status-select"
-                      value={submission.status || "pending"}
+                      value={(submission.status || "pending").toLowerCase()}
                       onChange={(e) =>
                         onStatusChange(submission._id, e.target.value)
                       }
