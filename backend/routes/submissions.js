@@ -258,7 +258,7 @@ router.get("/:id/download", async (req, res) => {
 // Admin updates submission status
 router.patch("/:id/status", adminOnly, async (req, res) => {
   try {
-    const allowed = ["pending", "Submitted", "Reviewed", "Approved", "Rejected"];
+    const allowed = ["Pending", "Submitted", "Reviewed", "Approved", "Rejected"];
     const rawStatus = String(req.body.status || "").trim();
     const formattedStatus =
       rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase();
