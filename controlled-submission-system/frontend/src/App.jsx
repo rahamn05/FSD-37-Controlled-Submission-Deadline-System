@@ -34,7 +34,11 @@ import {
 
 import "./App.css";
 
-const API = "http://localhost:5000/api";
+const API =
+  import.meta.env.VITE_API_URL ||
+  (window.location.hostname.includes("devtunnels.ms")
+    ? `${window.location.origin.replace("-5173.", "-5000.")}/api`
+    : "http://localhost:5000/api");
 const TOKEN_KEY = "submitflow_token";
 
 function getLocalDateTime() {
@@ -632,51 +636,51 @@ const updateAssignmentDeadline = async (event) => {
     }
   };
 
-  const downloadSubmission = async (submission) => {
-    try {
-      const fileUrl =
-        submission.fileUrl ||
-        submission.filePath ||
-        submission.url;
+ const downloadSubmission = async (submission) => {
+  try {
+    const fileUrl =
+      submission.fileUrl ||
+      submission.filePath ||
+      submission.url;
 
-      if (!fileUrl) {
-        throw new Error("No download link is available for this submission.");
-      }
-
-      const absoluteUrl = fileUrl.startsWith("http")
-        ? fileUrl
-        : `http://localhost:5000${fileUrl.startsWith("/") ? "" : "/"}${fileUrl}`;
-
-      const response = await fetch(absoluteUrl, {
-        headers: token
-          ? { Authorization: `Bearer ${token}` }
-          : {}
-      });
-
-      if (!response.ok) {
-        throw new Error("Unable to download this PDF.");
-      }
-
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-
-      const link = document.createElement("a");
-
-      link.href = objectUrl;
-      link.download =
-        submission.fileName ||
-        submission.originalName ||
-        "submission.pdf";
-
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-
-      URL.revokeObjectURL(objectUrl);
-    } catch (err) {
-      showMessage(err.message, "error");
+    if (!fileUrl) {
+      throw new Error("No download link is available for this submission.");
     }
-  };
+
+    const backendOrigin = API.replace(/\/api\/?$/, "");
+    const absoluteUrl = fileUrl.startsWith("http")
+      ? fileUrl
+      : `${backendOrigin}${fileUrl.startsWith("/") ? "" : "/"}${fileUrl}`;
+
+    const response = await fetch(absoluteUrl, {
+      headers: token
+        ? { Authorization: `Bearer ${token}` }
+        : {}
+    });
+
+    if (!response.ok) {
+      throw new Error("Unable to download this PDF.");
+    }
+
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download =
+      submission.fileName ||
+      submission.originalName ||
+      "submission.pdf";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    URL.revokeObjectURL(objectUrl);
+  } catch (err) {
+    showMessage(err.message, "error");
+  }
+};
 
   const filteredStudents = useMemo(() => {
     return students.filter((student) => {
