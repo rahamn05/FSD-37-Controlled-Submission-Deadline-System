@@ -1,6 +1,6 @@
 const express = require("express");
 const Assignment = require("../models/Assignment");
-const { protect, adminOnly } = require("../middleware/auth");
+const { protect, facultyOrAdmin } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -22,8 +22,8 @@ router.get("/", async (req, res) => {
   }
 });
 
-// Admin creates assignment
-router.post("/", adminOnly, async (req, res) => {
+// Faculty (and Admin override) creates assignment + deadline
+router.post("/", facultyOrAdmin, async (req, res) => {
   try {
     const { title, description, deadline } = req.body;
     const selectedDeadline = new Date(deadline);
@@ -38,7 +38,7 @@ router.post("/", adminOnly, async (req, res) => {
       });
     }
 
-    if (selectedDeadline < new Date()) {
+    if (selectedDeadline <= new Date()) {
       return res.status(400).json({
         message: "Please select a future deadline."
       });
@@ -60,11 +60,10 @@ router.post("/", adminOnly, async (req, res) => {
   }
 });
 
-// Admin edits an assignment and its deadline
-router.patch("/:id", adminOnly, async (req, res) => {
+// Faculty (and Admin override) edits an assignment and its deadline
+router.patch("/:id", facultyOrAdmin, async (req, res) => {
   try {
     const { title, description, deadline } = req.body;
-
     const updates = {};
 
     if (typeof title === "string") {
@@ -73,7 +72,6 @@ router.patch("/:id", adminOnly, async (req, res) => {
           message: "Assignment title cannot be empty."
         });
       }
-
       updates.title = title.trim();
     }
 
@@ -117,8 +115,8 @@ router.patch("/:id", adminOnly, async (req, res) => {
   }
 });
 
-// Admin activates or deactivates an assignment
-router.patch("/:id/status", adminOnly, async (req, res) => {
+// Faculty (and Admin override) activates or deactivates an assignment
+router.patch("/:id/status", facultyOrAdmin, async (req, res) => {
   try {
     const assignment = await Assignment.findByIdAndUpdate(
       req.params.id,
